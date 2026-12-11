@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from ..config import ROOT, STORAGE, relpath
 from ..core import render as R
-from ..models import Batch, Job, Niche, Question, Video, VideoPackage, now
+from ..models import Batch, Job, Niche, Video, VideoPackage, now
 from ..providers.base import call_with_fallback
 from ..providers.llm import generate_questions_text
 from . import format_service, theme_service

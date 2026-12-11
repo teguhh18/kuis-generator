@@ -40,10 +40,9 @@ nav a:hover,nav a.active{background:var(--panel2);color:var(--txt);text-decorati
 main{padding-top:30px}
 .grid{display:grid;gap:18px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media(max-width:900px){.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){.g2,.g3,.g4{grid-template-columns:1fr}}
+@media(max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.g2,.g4{grid-template-columns:1fr}}
 
 .card{background:linear-gradient(155deg,rgba(27,34,74,.92),rgba(17,22,52,.94));
   border:1px solid var(--line);border-radius:var(--r);padding:20px;
@@ -68,7 +67,6 @@ main{padding-top:30px}
 .btn.sm{padding:6px 11px;font-size:.78rem;border-radius:9px}
 .btn.block{width:100%}
 .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-.spacer{flex:1}
 
 /* forms */
 label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin:12px 0 5px;letter-spacing:.01em}

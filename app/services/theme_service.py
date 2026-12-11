@@ -174,14 +174,6 @@ def label(theme: str) -> str:
     return meta(theme)["label"]
 
 
-def theme_word(theme: str) -> str:
-    return meta(theme)["word"]
-
-
-def thumb_text(theme: str) -> str:
-    return meta(theme)["thumb"]
-
-
 def hashtag(theme: str) -> str:
     return meta(theme)["hashtag"]
 

@@ -243,7 +243,7 @@ def _niche_dict(niche: Niche, batch: Batch | None = None) -> dict:
 
 
 def _render_one_video(job_id: int, niche_id: int, batch_id: int, vidx: int,
-                      question_ids: list, nd: dict, nick: str, intro_audio,
+                      question_ids: list, nd: dict, nick: str,
                       cta_audio, progress_q: queue.Queue, cancel_event,
                       bg_map: dict | None = None):
     """Render SATU video di thread sendiri, dengan session DB sendiri."""
@@ -274,7 +274,7 @@ def _render_one_video(job_id: int, niche_id: int, batch_id: int, vidx: int,
                 raise R.RenderCancelled("Render dibatalkan")
             report(int(40 * k / max(total, 1)),
                    f"Video {vidx}: TTS soal {k}/{total} — {q.judul or q.soal[:26]}")
-            a = synthesize_question(db, q, niche, f"j{job_id}_v{vidx}_q{q.id}",
+            a = synthesize_question(db, q, f"j{job_id}_v{vidx}_q{q.id}",
                                     mode_pembahasan=mode_bahas)
             audios.append(a)
             qdicts.append(q.to_render_dict())
@@ -309,7 +309,7 @@ def _render_one_video(job_id: int, niche_id: int, batch_id: int, vidx: int,
             questions=qdicts, audios=audios, niche=nd,
             out_path=str(out), work_dir=str(work),
             cache_dir=str(TMP_DIR / "cache" / nick),
-            music=True, intro_audio=intro_audio, cta_audio=cta_audio,
+            music=True, cta_audio=cta_audio,
             with_intro=not bool((nd.get("format") or {}).get("tanpa_intro", False)),
             cover_image=str(cover_path), cover_sec=pkg.cover_frame_sec / 1000.0,
             background_image=bg_path,
@@ -361,11 +361,6 @@ def _process(job_id: int):
         cleanup_job_videos(db, job_id)
         nd = _niche_dict(niche, batch)
         nick = _slug(niche.slug or niche.name)
-        intro_audio = None
-        if niche.intro_audio_path:
-            from ..config import abspath
-            p = abspath(niche.intro_audio_path)
-            intro_audio = str(p) if p.exists() else None
         niche_id, batch_id = niche.id, batch.id
         # Voice CTA dibuat sekali di thread utama supaya tidak race antar worker.
         cta_audio = ensure_cta_audio(db, niche)
@@ -417,7 +412,7 @@ def _process(job_id: int):
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="video-render") as pool:
             futures = {
                 pool.submit(_render_one_video, job_id, niche_id, batch_id,
-                            vidx, ids, nd, nick, intro_audio, cta_audio,
+                            vidx, ids, nd, nick, cta_audio,
                             progress_q, cancel_event, bg_map): vidx
                 for vidx, ids in tasks
             }
@@ -532,7 +527,7 @@ def _process_background_change(video_id: int):
             cached = _cached_question_audio(job.id, vidx, q, mode)
             if cached is None:
                 cached = synthesize_question(
-                    db, q, niche, f"j{job.id}_v{vidx}_q{q.id}", mode_pembahasan=mode)
+                    db, q, f"j{job.id}_v{vidx}_q{q.id}", mode_pembahasan=mode)
             qdicts.append(q.to_render_dict())
             audios.append(cached)
         cta_audio = ensure_cta_audio(db, niche)
@@ -558,7 +553,7 @@ def _process_background_change(video_id: int):
             questions=qdicts, audios=audios, niche=nd,
             out_path=str(temp_out), work_dir=str(work),
             cache_dir=str(TMP_DIR / "cache" / (niche.slug or "niche")),
-            music=True, intro_audio=None, cta_audio=cta_audio,
+            music=True, cta_audio=cta_audio,
             with_intro=not bool((nd.get("format") or {}).get("tanpa_intro", False)),
             cover_image=str(temp_thumb) if temp_thumb else None,
             cover_sec=(pkg.cover_frame_sec if pkg else 300) / 1000.0,

@@ -345,45 +345,6 @@ def load_logo(path, size):
     return sq.resize((size, size), Image.LANCZOS)
 
 
-def prepare_voice(src, cache):
-    """Bersihkan rekaman suara dan cari kapan frasa 1 dan 2 dimulai."""
-    raw = os.path.join(cache, "voice_raw.wav")
-    run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vn", "-ac", "1", "-ar", str(SR), "-c:a", "pcm_s16le", raw], "membaca suara")
-    w = wave.open(raw)
-    x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
-    hop = int(SR * .02)
-    e = np.array([np.sqrt((x[i:i + hop] ** 2).mean()) for i in range(0, len(x) - hop, hop)])
-    if len(e) == 0 or e.max() < 0.005:
-        print("  ! suara intro terlalu pelan/kosong, dilewati")
-        return None
-    act = e > max(e.max() * .08, np.percentile(e, 10) * 3)
-    segs, i = [], 0
-    while i < len(act):
-        if act[i]:
-            j = i
-            while j < len(act) and act[j:j + 6].any():
-                j += 1
-            segs.append((i * .02, j * .02))
-            i = j
-        else:
-            i += 1
-    onset, end = segs[0][0], segs[-1][1]
-    p2 = onset + 1.2
-    if len(segs) > 1:
-        g, k = max((segs[k + 1][0] - segs[k][1], k) for k in range(len(segs) - 1))
-        if g >= 0.12:
-            p2 = segs[k + 1][0]
-    ss = max(0.0, onset - 0.12)
-    dur = (end - ss) + 0.3
-    clean = os.path.join(cache, "voice_clean.wav")
-    af = ("highpass=f=100,lowpass=f=12000,afftdn=nr=8:nf=-50,equalizer=f=3000:t=q:w=1.2:g=2,"
-          "acompressor=threshold=-22dB:ratio=3:attack=5:release=80,loudnorm=I=-14:TP=-1.5:LRA=7,"
-          f"afade=t=in:d=0.02,afade=t=out:st={max(dur - .2, 0):.2f}:d=0.2,aresample={SR}")
-    run(["ffmpeg", "-v", "error", "-y", "-ss", f"{ss:.3f}", "-t", f"{dur:.3f}", "-i", raw, "-af", af, "-ac", "1",
-         "-c:a", "pcm_s16le", clean], "membersihkan suara")
-    return dict(wav=clean, onset=onset - ss, p2=p2 - ss, end=end - ss)
-
-
 # ----------------------------------------------------------------- tata letak
 class Lay:
     def __init__(s, preset):
@@ -394,7 +355,7 @@ class Lay:
 
 
 # ----------------------------------------------------------------- INTRO
-def build_intro(cfg, lay, col, bg, cache, voice):
+def build_intro(cfg, lay, col, bg):
     M = cfg["merek"]
     LD = 600
     logo = load_logo(path_in(HERE, M["logo"]), LD)
@@ -430,9 +391,7 @@ def build_intro(cfg, lay, col, bg, cache, voice):
            (350, 170, 0.21), (-210, 350, 0.25), (250, 360, 0.29)]
 
     # Intro sengaja sangat pendek (~0,95 dtk) supaya soal segera muncul.
-    # Suara intro lama tidak dipakai lagi untuk sinkronisasi.
-    voice = None
-    VO_AT, t1, t2, ex = None, 0.10, 0.28, 0.82
+    t1, t2, ex = 0.10, 0.28, 0.82
     dur = ex + 0.13
     tl_t = [t1, t2] + [t2 + 0.11 * k for k in range(1, 6)]
 
@@ -481,7 +440,7 @@ def build_intro(cfg, lay, col, bg, cache, voice):
                 blit(fr, im, (W - im.shape[1]) // 2, y + (1 - e) * 30 - out * 20, e * (1 - out))
         return fr
 
-    return intro, dur, dict(VO_AT=VO_AT, t_tag=tl_t[:2], ex=ex)
+    return intro, dur, dict(t_tag=tl_t[:2], ex=ex)
 
 
 def arr_glow(color, r, a):
@@ -923,7 +882,7 @@ def swoosh(rng, d, f0, f1, g):
     return g * (np.sin(ph) * .6 + nz * .15 * np.sin(np.pi * tt / d)) * np.sin(np.pi * tt / d) ** 1.5
 
 
-def build_audio(path, T, IN, tm, voice, VO_AT, music, with_intro=True):
+def build_audio(path, T, IN, tm, music, with_intro=True):
     n = int(SR * T); a = np.zeros(n); rng = np.random.default_rng(3)
 
     def add(t0, sig, g=1.0):
@@ -978,13 +937,6 @@ def build_audio(path, T, IN, tm, voice, VO_AT, music, with_intro=True):
     cta_t = tm.get("cta_t")
     if cta_t is not None:
         add(s2 + cta_t, tone(988, .4, 9, .18)); add(s2 + cta_t + .2, tone(1319, .5, 8, .15))
-    if voice:
-        w = wave.open(voice["wav"])
-        v = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(float) / 32768
-        duck = np.ones(n); i0 = int(VO_AT * SR)
-        duck[max(0, i0 - int(.15 * SR)):i0 + len(v) + int(.2 * SR)] = .35
-        a *= duck
-        add(VO_AT, v / max(np.abs(v).max(), 1e-6) * .9)
     a *= min(1, .85 / max(np.abs(a).max(), 1e-6))
     a *= np.minimum(1, (T - np.arange(n) / SR) / 1.2)
     w = wave.open(path, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
@@ -1068,7 +1020,7 @@ def preview_question(question, niche_dict, out_path, cache_dir, t=None,
 
 
 def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
-                 music=True, with_intro=True, intro_audio=None, cover_image=None,
+                 music=True, with_intro=True, cover_image=None,
                  cover_sec=0.3, cta_audio=None, background_image=None, log=None):
     """Buat SATU video berisi banyak soal.
 
@@ -1109,8 +1061,6 @@ def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
     logo_p = path_in(HERE, merek.get("logo") or "assets/logo.png")
     if not os.path.exists(logo_p):
         die(f"Logo tidak ditemukan: {logo_p}")
-    # intro sengaja固定 pendek; suara intro lama tidak dipakai lagi
-    voice = None
 
     # Mode tanpa intro: lewati animasi intro dan frame cover, soal mulai di 0.
     # Batch baru: frame 0 sudah kartu soal, jadi tidak perlu segmen cover
@@ -1122,10 +1072,10 @@ def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
     if with_intro:
         say("Membangun intro ...")
         check_cancel()
-        intro_fn, intro_dur, itm = build_intro(cfg, lay, col, bg, cache_dir, voice)
+        intro_fn, intro_dur, itm = build_intro(cfg, lay, col, bg)
     else:
         intro_fn, intro_dur = None, 0.0
-        itm = dict(VO_AT=None, t_tag=[], ex=None)
+        itm = dict(t_tag=[], ex=None)
     IN = COVER + intro_dur
 
     bg_ident = ""
@@ -1135,8 +1085,7 @@ def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
         except OSError:
             bg_ident = os.path.abspath(background_image)
     key = hashlib.md5(json.dumps([cfg["platform"], merek, warna, VERSION, INTRO_TIMING,
-                                  os.path.getmtime(logo_p), bg_ident,
-                                  voice and [voice["onset"], voice["p2"], voice["end"]]],
+                                  os.path.getmtime(logo_p), bg_ident],
                                  sort_keys=True, default=str).encode()).hexdigest()[:10]
     intro_mp4 = None
     if with_intro:
@@ -1236,8 +1185,7 @@ def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
     bed = os.path.join(work_dir, "bed.wav")
     # bed dibuat relatif terhadap awal mini-intro (0 saat tanpa intro), lalu
     # diberi silence sepanjang cover bila cover dipakai.
-    build_audio(bed, T - COVER, intro_dur, tm0, None, itm["VO_AT"], music,
-                with_intro=with_intro)
+    build_audio(bed, T - COVER, intro_dur, tm0, music, with_intro=with_intro)
     arr = _read_wav_mono(bed)
     if COVER > 0:
         arr = np.concatenate([np.zeros(int(COVER * SR), dtype=np.float32), arr])
@@ -1245,7 +1193,7 @@ def render_video(*, questions, audios, niche, out_path, work_dir, cache_dir,
     for idx, s in enumerate(segments):
         if idx > 0 and not s.get("end"):
             sfx = os.path.join(work_dir, f"sfx_{idx}.wav")
-            build_audio(sfx, s["d1"] + s["d2"], 0, s["tm"], None, None, False, with_intro=False)
+            build_audio(sfx, s["d1"] + s["d2"], 0, s["tm"], False, with_intro=False)
             overlay(arr, _read_wav_mono(sfx), s["start"])
         if s.get("end"):
             continue

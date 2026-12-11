@@ -22,17 +22,6 @@ Base = declarative_base()
 CTA_SKOR_FOLLOW = "Tulis skormu di komentar & ikuti halaman ini untuk kuis berikutnya"
 
 
-def get_db():
-    db = db_session()
-    try:
-        yield db
-    finally:
-        try:
-            db.close()
-        except Exception:
-            pass
-
-
 def db_session():
     """Ambil session untuk request saat ini; ditutup otomatis oleh middleware."""
     db = SessionLocal()

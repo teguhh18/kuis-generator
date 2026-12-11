@@ -7,7 +7,6 @@ from .base import LLMResult, ProviderError, api_key, classify_http_error
 
 # Generasi sejumlah soal bisa lama; chunk permintaan dibatasi 10 soal di service.
 READ_TIMEOUT = 180.0
-CHAT_TIMEOUT = httpx.Timeout(connect=10.0, read=READ_TIMEOUT, write=30.0, pool=10.0)
 TEST_TIMEOUT = httpx.Timeout(connect=10.0, read=45.0, write=15.0, pool=10.0)
 
 

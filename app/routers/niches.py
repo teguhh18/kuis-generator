@@ -1,8 +1,6 @@
 """CRUD Niche — setiap niche punya tagline, warna, logo, dan prompt AI sendiri."""
-import json
 import re
 import shutil
-from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import RedirectResponse

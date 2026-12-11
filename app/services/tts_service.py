@@ -68,12 +68,12 @@ def synthesize(db: Session, text: str, filename: str, voice: str = "") -> dict:
     }
 
 
-def synthesize_question(db: Session, q: Question, niche: Niche, prefix: str,
-                        include_cta: bool = False, mode_pembahasan: str = "penuh") -> dict:
+def synthesize_question(db: Session, q: Question, prefix: str,
+                        mode_pembahasan: str = "penuh") -> dict:
     """Buat 3 clip audio terpisah untuk satu soal.
 
-    `include_cta` diterima untuk kompatibilitas; CTA kini diambil dari aset niche
-    lewat ensure_cta_audio() dan dioverlay terpisah di renderer.
+    CTA diambil dari aset niche lewat ensure_cta_audio() dan dioverlay terpisah
+    di renderer.
     """
     soal_text, jawaban_text, bahas_text = narration_texts(q, mode_pembahasan)
     out = {

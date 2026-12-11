@@ -47,7 +47,6 @@ COLUMNS = [
     ("jawaban", ("jawaban", "kunci", "kunci_jawaban", "jawaban_benar", "answer")),
     ("pembahasan", ("pembahasan", "penjelasan", "bahas", "explanation")),
 ]
-REQUIRED = ("soal", "opsi_a", "opsi_b", "opsi_c", "opsi_d", "jawaban", "pembahasan")
 HEADERS = [key for key, _ in COLUMNS]
 
 _ALIAS = {alias: key for key, aliases in COLUMNS for alias in aliases}
