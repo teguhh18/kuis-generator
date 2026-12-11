@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Import gagal — VideoSoal Studio{% endblock %}
+{% block content %}
+<div class="card" style="max-width:900px;margin:0 auto">
+  <div class="card-head">
+    <div>
+      <h1 style="margin-bottom:4px">Import soal gagal</h1>
+      <p class="muted" style="margin:0">
+        {% if filename %}File <strong>{{ filename }}</strong> belum diproses.{% else %}File belum diproses.{% endif %}
+        Tidak ada batch yang dibuat.
+      </p>
+    </div>
+    <a href="/" class="btn ghost">← Dashboard</a>
+  </div>
+
+  <div class="notice err" style="margin-top:16px">
+    Ditemukan {{ errors|length }} masalah — perbaiki file lalu unggah ulang.
+  </div>
+  <ul class="error-list">
+    {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+  </ul>
+
+  <div class="row" style="margin-top:20px">
+    <a class="btn primary" href="/#import">← Kembali ke Import</a>
+    <a class="btn ghost" href="/batches/import/template.xlsx">⬇ Unduh template</a>
+  </div>
+</div>
+{% endblock %}

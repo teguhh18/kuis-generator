@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Wizard #{{ batch.id }} — VideoSoal Studio{% endblock %}
+{% block content %}
+{% set fmt = batch.format_meta or {} %}
+{% set n_opsi = fmt.get('jumlah_opsi', 5) %}
+{% set wajib_bahas = fmt.get('mode_pembahasan', 'penuh') == 'penuh' %}
+{% set batas_soal = 90 if n_opsi <= 3 else 120 %}
+<div class="card" style="margin-bottom:18px">
+  <div class="card-head">
+    <div>
+      <h1 style="margin-bottom:4px">Batch #{{ batch.id }} — {{ niche.name }}</h1>
+      <small class="muted">Target {{ batch.target }} soal · {{ batch.jumlah_video }} video × {{ batch.soal_per_video }} soal
+        {% if batch.duplikat_dibuang %} · <span style="color:var(--accent)">{{ batch.duplikat_dibuang }} topik duplikat dibuang otomatis</span>{% endif %}
+        · dibuat {{ batch.created_at.strftime('%d %b %Y %H:%M') }} · status <strong>{{ batch.status }}</strong></small>
+      <div class="chips" style="margin-top:8px">
+        <span class="chip">{{ n_opsi }} pilihan</span>
+        <span class="chip alt">{{ fmt.get('mode_pembahasan', 'penuh') }}</span>
+        <span class="chip">{{ fmt.get('detik_hitung', niche.waktu_berpikir) }} dtk hitung</span>
+        {% if fmt.get('tanpa_intro') %}<span class="chip alt">tanpa intro &amp; cover</span>{% endif %}
+        {% if batch.label_seri %}<span class="chip">{{ batch.label_seri }}{% if batch.nomor_seri %} • PART {{ batch.nomor_seri }}{% endif %}</span>{% endif %}
+      </div>
+    </div>
+    <a href="/" class="btn ghost">← Dashboard</a>
+  </div>
+  <div class="steps">
+    <span class="step done"><span class="num">1</span>Pilih niche</span>
+    <span class="step done"><span class="num">2</span>Soal disiapkan</span>
+    <span class="step {{ 'done' if batch.status in ['approved','processing','done'] else 'on' }}"><span class="num">3</span>Review &amp; edit</span>
+    <span class="step {{ 'on' if batch.status=='processing' else ('done' if batch.status=='done' else '') }}"><span class="num">4</span>TTS + render</span>
+    <span class="step {{ 'on' if batch.status=='done' else '' }}"><span class="num">5</span>Hasil &amp; download</span>
+  </div>
+  {% if batch.catatan %}<p class="muted" style="margin:0">Catatan: {{ batch.catatan }}</p>{% endif %}
+</div>
+
+<div class="grid g2" style="grid-template-columns:1fr 330px">
+  <div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head">
+        <h3 style="margin:0">Langkah 3 — Review soal</h3>
+        <form action="/batches/{{ batch.id }}/approve-all" method="post">
+          <button class="btn mint sm">Setujui semua</button>
+        </form>
+      </div>
+      <p class="muted" style="margin-top:0">Edit teks lalu klik <strong>Simpan</strong>. Klik <strong>Setujui</strong> untuk memasukkan soal ke antrean produksi. Soal yang belum disetujui tidak akan dirender.</p>
+    </div>
+
+    {% for g in groups %}
+    <div class="card flat" style="margin:18px 0 10px;padding:12px 16px">
+      <h3 style="margin:0">Video {{ g.nomor }} <span class="badge">{{ g.questions|length }} soal</span></h3>
+    </div>
+    {% for q in g.questions %}
+    <div class="qcard">
+      <div class="qhead">
+        <span class="qnum">{{ q.urutan_dalam_video or q.urutan }}</span>
+        <div style="flex:1">
+          <strong>{{ q.judul or 'Soal ' ~ q.urutan }}</strong>
+          <span class="badge {{ 'ok' if q.status=='approved' else 'warn' }}" style="margin-left:8px">{{ q.status }}</span>
+        </div>
+        <img class="prev" src="/batches/{{ batch.id }}/preview/{{ q.id }}.png" alt="pratinjau" loading="lazy">
+      </div>
+      <form action="/batches/{{ batch.id }}/questions/{{ q.id }}/update" method="post">
+        <label>Topik (dipakai untuk mencegah soal berulang)</label>
+        <input name="topik" value="{{ q.topik }}" placeholder="misal: bika ambon medan">
+        <label>Judul / nama file</label>
+        <input name="judul" value="{{ q.judul }}">
+        <label>Teks soal</label>
+        <textarea name="soal" class="soal" maxlength="{{ batas_soal }}">{{ q.soal }}</textarea>
+        <div class="hint">Satu kalimat, maks {{ batas_soal }} karakter, sebut subjek + konteks singkat (waktu/tempat/kategori), diakhiri "?".</div>
+        <label>Pilihan jawaban — tandai yang benar lewat radio "Jawaban"</label>
+        <div class="opts">
+          {% for L in ['A','B','C','D','E'][:n_opsi] %}
+          <div class="opt {{ 'correct' if q.jawaban==L }}">
+            <span>{{ L }}</span>
+            <input name="opsi_{{ L|lower }}" value="{{ q.opsi.get(L,'') }}" placeholder="kosongkan jika tidak dipakai">
+            <input type="radio" name="jawaban" value="{{ L }}" {{ 'checked' if q.jawaban==L }} title="Jawaban benar" style="width:auto;accent-color:var(--mint)">
+          </div>
+          {% endfor %}
+        </div>
+        <label>Pembahasan {{ '(wajib)' if wajib_bahas else '(opsional)' }}</label>
+        {% if wajib_bahas %}
+        <div class="hint">Fakta kunci dulu, lalu akhiri dengan "Jadi, ..." yang menyebut jawaban benar. Teks ini yang dibacakan VO dan tampil sebagai satu blok di video.</div>
+        {% else %}
+        <div class="hint">Format ini tidak menampilkan pembahasan. Kosongkan saja, atau isi satu fakta singkat maksimal 140 karakter.</div>
+        {% endif %}
+        <textarea name="pembahasan" rows="3" maxlength="140" class="pembahasan" placeholder="Contoh: Sunan Kudus menghormati warga Hindu. Jadi, soto Kudus memakai daging kerbau.">{{ q.langkah[0] if q.langkah else '' }}</textarea>
+        <div class="hint">Opsi tidak dibacakan VO. CTA otomatis hanya muncul di akhir video.</div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary sm" formaction="/batches/{{ batch.id }}/questions/{{ q.id }}/update">Simpan</button>
+          <button class="btn mint sm" name="status" value="approved" formaction="/batches/{{ batch.id }}/questions/{{ q.id }}/status">✓ Setujui</button>
+          <button class="btn sm" name="status" value="draft" formaction="/batches/{{ batch.id }}/questions/{{ q.id }}/status">Kembali ke draft</button>
+        </div>
+      </form>
+      <form action="/batches/{{ batch.id }}/questions/{{ q.id }}/delete" method="post" data-confirm="Hapus soal ini?">
+        <button class="btn sm danger" style="margin-top:8px">Hapus soal</button>
+      </form>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty">Belum ada soal dalam batch ini.</div>
+    {% endfor %}
+  </div>
+
+  <div>
+    <div class="card" style="position:sticky;top:84px">
+      <h3>Langkah 4 — Produksi</h3>
+      {% set approved = questions|selectattr('status','equalto','approved')|list %}
+      <p class="muted">Soal disetujui: <strong>{{ approved|length }} / {{ questions|length }}</strong></p>
+      <form action="/batches/{{ batch.id }}/generate" method="post" data-confirm="Mulai produksi {{ batch.jumlah_video }} video? Proses berjalan di background.">
+        <button class="btn primary block" {{ 'disabled' if not approved }}>
+          {{ 'Ulangi produksi' if job and job.status in ['done','error','cancelled'] else 'Generate' }} {{ batch.jumlah_video }} video →
+        </button>
+      </form>
+      {% if cancel_enabled and job and job.status in ['queued','running'] %}
+      <form action="/batches/{{ batch.id }}/cancel" method="post" style="margin-top:8px"
+            data-confirm="Batalkan produksi batch ini? Video yang sudah selesai tetap disimpan dan batch kembali ke review.">
+        <button class="btn danger block">■ Batalkan produksi</button>
+      </form>
+      {% endif %}
+
+      {% if job %}
+      <div class="sep"></div>
+      <div id="job-live" data-job="{{ job.id if job.status in ['queued','running'] else '' }}">
+        <div class="row" style="justify-content:space-between">
+          <strong>Job #{{ job.id }}</strong>
+          <span id="job-status" class="badge {{ 'ok' if job.status=='done' else ('err' if job.status=='error' else 'warn') }}">{{ job.status }}</span>
+        </div>
+        <div class="progress" style="margin:10px 0"><div id="job-bar" style="width:{{ job.progress }}%"></div></div>
+        <small id="job-step" class="muted">{{ job.step }}</small>
+        <div id="job-error" class="notice err" style="display:{{ 'block' if job.error else 'none' }}">{{ job.error[:400] if job.error else '' }}</div>
+      </div>
+      {% endif %}
+
+      <div class="sep"></div>
+      <h4>Video dari niche ini</h4>
+      {% if videos %}
+        {% for v in videos %}
+        <a class="btn sm block" style="margin-bottom:6px;justify-content:space-between" href="/videos/{{ v.id }}/download">
+          <span>{{ v.filename[:30] }}</span><span class="muted">{{ v.duration }}s</span>
+        </a>
+        {% endfor %}
+      {% else %}<small class="muted">Belum ada video.</small>{% endif %}
+      <a href="/videos" class="btn ghost block" style="margin-top:10px">Lihat semua hasil →</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

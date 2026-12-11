@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Ganti Background — VideoSoal Studio{% endblock %}
+{% block content %}
+<div class="card-head">
+  <div>
+    <h1 style="margin-bottom:4px">Ganti background</h1>
+    <p class="muted" style="margin:0">{{ video.filename }} · video #{{ video.id }} · {{ video.duration }}s</p>
+  </div>
+  <a href="/videos?batch={{ video.job.batch_id if video.job else 0 }}" class="btn ghost">← Kembali</a>
+</div>
+
+{% if video.bg_status in ['queued','running'] %}
+<div class="notice">
+  Render ulang background sedang {{ 'menunggu antrean' if video.bg_status == 'queued' else 'berjalan' }}.
+  Halaman ini menyegarkan otomatis. Audio lama dipakai ulang, video lama dibackup.
+</div>
+<script>setTimeout(function () { location.reload(); }, 4000);</script>
+{% endif %}
+{% if video.bg_status == 'done' %}
+<div class="notice">Background video berhasil diganti. Thumbnail ikut diperbarui.</div>
+{% endif %}
+{% if video.bg_status == 'error' %}
+<div class="notice err">Gagal mengganti background: {{ video.bg_error }}</div>
+{% endif %}
+
+<div class="grid g2" style="grid-template-columns:360px 1fr">
+  <div class="card">
+    <h3 style="margin-top:0">Background sekarang</h3>
+    {% if current %}
+      <img src="/files/{{ current.file_path.split('storage/')[-1] }}" alt="background sekarang"
+           style="width:100%;border-radius:12px;max-height:420px;object-fit:cover">
+      <p class="muted" style="font-size:.82rem;margin-bottom:0">
+        {{ current.provider }} · {{ current.author or 'tanpa nama' }}<br>
+        Query: {{ current.query or '-' }}
+      </p>
+    {% else %}
+      <div class="empty" style="padding:28px">
+        Video ini memakai gradien warna (belum punya background foto).
+      </div>
+    {% endif %}
+    <div class="sep"></div>
+    <form action="/videos/{{ video.id }}/background/candidates" method="post">
+      <button class="btn primary block">Cari 3 kandidat background</button>
+    </form>
+    <p class="muted" style="font-size:.82rem;margin-bottom:0">
+      LLM membuat 3 query baru khusus video ini, lalu sistem mengambil satu foto per query.
+      Butuh API key Pexels/Pixabay di menu <a href="/providers?tab=image">API Provider</a>.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Kandidat</h3>
+    {% if candidates %}
+      <div class="vgrid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">
+        {% for c in candidates %}
+        <div class="vcard">
+          <img src="{{ c.preview }}" alt="kandidat background"
+               style="width:100%;aspect-ratio:9/16;object-fit:cover">
+          <div class="vbody">
+            <small class="muted">{{ c.asset.provider }} · {{ c.asset.author or 'tanpa nama' }}</small>
+            <div class="hint" title="{{ c.asset.query }}">{{ (c.asset.query or '-')[:60] }}</div>
+            <form action="/videos/{{ video.id }}/background/apply" method="post" style="margin-top:8px"
+                  data-confirm="Render ulang video ini dengan background terpilih? Audio lama dipakai ulang dan MP4 lama dibackup.">
+              <input type="hidden" name="asset_id" value="{{ c.asset.id }}">
+              <button class="btn sm primary block">Pakai background ini</button>
+            </form>
+            {% if c.asset.page_url %}
+            <a class="hint" href="{{ c.asset.page_url }}" target="_blank" rel="noopener">Lihat sumber foto</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">Belum ada kandidat. Klik <strong>Cari 3 kandidat background</strong>.</div>
+    {% endif %}
+    <div class="sep"></div>
+    <p class="muted" style="font-size:.82rem;margin-bottom:0">
+      Render ulang memakai audio TTS yang sudah ada, mengganti background di seluruh frame
+      (intro, soal, kartu skor), memperbarui thumbnail, dan membackup MP4 lama.
+      Video/batch lain tidak disentuh.
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Data lokal / rahasia (dibuat otomatis saat pertama jalan)
+app/data/
+
+# Hasil generate / runtime
+storage/
+*.log
+
+# Laporan ekspor lokal
+*.csv
+
+# Cache alat
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

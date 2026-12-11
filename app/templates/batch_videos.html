@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Video Batch — VideoSoal Studio{% endblock %}
+{% block content %}
+<div class="card-head">
+  <div>
+    <h1 style="margin-bottom:4px">{% if batch %}Batch #{{ batch.id }}{% else %}Arsip tanpa batch{% endif %}</h1>
+    <p class="muted" style="margin:0">
+      {{ niches.get(batch.niche_id,'-') if batch else '-' }} · {{ videos|length }} video
+      {% if job %} · status <strong>{{ job.status }}</strong>{% endif %}
+    </p>
+  </div>
+  <div class="row">
+    {% if cancel_enabled and job and job.status in ['queued','running'] %}
+    <form action="/batches/{{ batch.id }}/cancel" method="post" data-confirm="Batalkan produksi batch #{{ batch.id }}? Batch kembali ke review, video yang sudah selesai tetap disimpan.">
+      <button class="btn danger">■ Batalkan produksi</button>
+    </form>
+    {% endif %}
+    <a href="/videos" class="btn ghost">← Semua batch</a>
+  </div>
+</div>
+
+{% if videos %}
+<div class="vgrid">
+  {% for v in videos %}
+  <div class="vcard">
+    <video controls preload="metadata" src="/videos/{{ v.id }}/file"></video>
+    <div class="vbody">
+      <div class="title" title="{{ v.filename }}">{{ v.filename }}</div>
+      <div class="row" style="justify-content:space-between">
+        <small class="muted">{{ niches.get(v.niche_id,'-') }} · {{ v.duration }}s · {{ (v.size/1048576)|round(1) }} MB</small>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <a class="btn sm primary" href="/videos/{{ v.id }}/download">↓ Download</a>
+        <form action="/videos/{{ v.id }}/delete" method="post" data-confirm="Hapus video {{ v.filename }}?">
+          <button class="btn sm danger">Hapus</button>
+        </form>
+      </div>
+
+      {% set p = packages.get(v.id) %}
+      {% if p %}
+      <div class="package-box">
+        <div class="row" style="justify-content:space-between">
+          <strong style="font-size:.82rem">Paket publish</strong>
+          <button class="btn sm ghost" data-copy="copy-{{ v.id }}">Salin semua</button>
+        </div>
+        <div id="copy-{{ v.id }}" class="copy-source" style="display:none">{{ p.judul }}
+
+{{ p.caption }}
+
+{{ p.hashtags|join(' ') }}{% if p.pinned_comment %}
+
+Komentar pin:
+{{ p.pinned_comment }}{% endif %}</div>
+        <label style="margin-top:8px">Judul</label>
+        <div class="copy-line"><span>{{ p.judul }}</span><button class="btn sm ghost" data-copy-target="copy-{{ v.id }}">⧉</button></div>
+        <label>Caption + hashtag</label>
+        <div class="caption-box">{{ p.caption }}</div>
+        <div class="chips">{% for h in p.hashtags %}<span class="chip">{{ h }}</span>{% endfor %}</div>
+        {% if p.pinned_comment %}
+        <label>Komentar pin (kunci jawaban)</label>
+        <div class="caption-box">{{ p.pinned_comment }}</div>
+        {% endif %}
+        <label>Keywords</label>
+        <div class="chips">{% for k in p.keywords %}<span class="chip alt">{{ k }}</span>{% endfor %}</div>
+        {% set thumb_url = '/files/' ~ p.thumbnail_path.split('storage/')[-1] ~ '?v=' ~ thumb_ver.get(v.id, 0) %}
+        <div class="row" style="margin-top:10px;align-items:flex-start">
+          <a href="{{ thumb_url }}" target="_blank" class="thumb-link">
+            <img src="{{ thumb_url }}" alt="thumbnail">
+          </a>
+          <div style="flex:1">
+            <a class="btn sm mint block" href="{{ thumb_url }}" download>↓ Thumbnail</a>
+            <form action="/videos/{{ v.id }}/package/regenerate" method="post" style="margin-top:6px">
+              <button class="btn sm block">Buat ulang paket</button>
+            </form>
+            <form action="/videos/{{ v.id }}/package/update-cover" method="post" style="margin-top:6px"
+                  data-confirm="Ganti 0,3 detik pertama video dengan thumbnail terbaru? Sisa video tidak dirender ulang.">
+              <button class="btn sm ghost block">Perbarui cover video</button>
+            </form>
+            <a class="btn sm ghost block" style="margin-top:6px"
+               href="/videos/{{ v.id }}/background">Ganti background</a>
+            {% if v.bg_status == 'queued' %}<small class="muted">Background: menunggu antrean…</small>
+            {% elif v.bg_status == 'running' %}<small class="muted">Background: sedang dirender ulang…</small>
+            {% elif v.bg_status == 'done' %}<small class="muted" style="color:var(--mint)">Background berhasil diganti.</small>
+            {% elif v.bg_status == 'error' %}<small class="muted" style="color:var(--danger)">Ganti background gagal: {{ v.bg_error[:90] }}</small>{% endif %}
+            <small class="muted">Cover 0,3 dtk disisipkan di awal video. File lama dibackup dulu.</small>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% set bg_busy = videos|selectattr('bg_status','equalto','queued')|list or videos|selectattr('bg_status','equalto','running')|list %}
+{% if bg_busy %}<script>setTimeout(function () { location.reload(); }, 4000);</script>{% endif %}
+{% else %}
+<div class="empty">Batch ini belum punya video.
+  {% if batch %}<a href="/wizard/{{ batch.id }}">Buka wizard soal</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

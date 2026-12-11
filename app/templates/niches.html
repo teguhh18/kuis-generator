@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Niche — VideoSoal Studio{% endblock %}
+{% macro v(key, default='') -%}{{ editing[key] if editing else default }}{%- endmacro %}
+{% macro sel() %}
+  {% set cur = editing.logo_path if editing else '' %}
+  <option value="">— pilih file —</option>
+  {% for f in files_logo %}<option value="{{ f.path }}" {{ 'selected' if cur==f.path }}>{{ f.path }}</option>{% endfor %}
+{% endmacro %}
+{% block content %}
+<h1>Kelola Niche</h1>
+<p class="muted" style="margin-top:-8px">Tiap niche punya tagline, warna, logo, dan prompt AI sendiri. Tanpa perlu mengubah kode.</p>
+
+<div class="grid g2" style="grid-template-columns:380px 1fr">
+  <div class="card">
+    <h3>{{ 'Edit: ' ~ editing.name if editing else 'Niche baru' }}</h3>
+    <form action="{{ '/niches/' ~ editing.id ~ '/update' if editing else '/niches/create' }}" method="post">
+      <div class="field2">
+        <div><label>Nama niche</label><input name="name" value="{{ v('name') }}" required></div>
+        <div><label>Slug</label><input name="slug" value="{{ v('slug') }}" placeholder="otomatis"></div>
+      </div>
+      <label>Badge (pill atas video)</label>
+      <input name="badge" value="{{ v('badge','SKD CPNS KEDINASAN') }}">
+
+      <label>Tagline intro</label>
+      <input name="tagline" id="tagline-input" value="{{ tagline_text }}" placeholder="BANYAK FAKTA | SATU TOPIK">
+      <div class="hint">Maksimal 3 baris, pisah dengan <code>|</code>. Awali angka untuk badge (mis. <code>5 FAKTA</code>), atau tulis langsung tanpa angka untuk tanpa badge.</div>
+      <div id="tagline-preview" class="tagline-preview"></div>
+
+      <label>Awal video</label>
+      {% set tanpa_intro = editing.tanpa_intro if editing else False %}
+      <select name="tanpa_intro">
+        <option value="0" {{ 'selected' if not tanpa_intro }}>Dengan intro + cover (lama)</option>
+        <option value="1" {{ 'selected' if tanpa_intro }}>Tanpa intro &amp; cover — langsung soal</option>
+      </select>
+      <div class="hint">Mode tanpa intro mulai langsung dari kartu soal: tanpa animasi logo/tagline dan tanpa frame cover 0,3 dtk. Tagline intro diabaikan. Hanya berlaku untuk batch baru — batch lama tidak berubah.</div>
+
+      <div class="field2">
+        <div><label>Judul adegan soal</label><input name="judul_soal" value="{{ v('judul_soal','Latihan Soal') }}"></div>
+        <div><label>Judul adegan bahas</label><input name="judul_bahas" value="{{ v('judul_bahas','Pembahasan') }}"></div>
+      </div>
+      <label>Komentar (di bawah opsi)</label><input name="komentar" value="{{ v('komentar','Tulis jawabanmu di komentar!') }}">
+      <label>CTA akhir</label><input name="cta" value="{{ v('cta','Ikuti akun kami untuk soal berikutnya') }}">
+      <div class="hint">Voice CTA dibuat otomatis sekali per niche lalu dipakai ulang.
+        {% if editing and editing.cta_audio_path %}<br>Aktif: <code>{{ editing.cta_audio_path }}</code>{% endif %}
+      </div>
+      <label>Audiens</label><input name="audiens" value="{{ v('audiens') }}" placeholder="Misal: peserta CPNS, siswa SMA, calon driver...">
+
+      <div class="sep"></div>
+      <h4>Warna identitas</h4>
+      <div class="field5">
+        {% for key in ['aksen','benar','tua','lembut','latar1','latar2','latar3'] %}
+        <div>
+          <label style="margin-top:4px">{{ key }}</label>
+          <input name="warna_{{ key }}" value="{{ (editing.warna.get(key) if editing and editing.warna else '') }}" placeholder="#FFC83D">
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="sep"></div>
+      <h4>Background foto stok</h4>
+      <label>Arahan tema background (opsional)</label>
+      <textarea name="background_brief" style="min-height:80px" placeholder="Misal: sejarah Indonesia, arsip lama, bangunan kolonial, suasana hangat">{{ v('background_brief') }}</textarea>
+      <div class="hint">Ini hanya arahan, bukan satu kata kunci tetap. LLM membuat variasi query per video supaya background tiap video berbeda. Kosongkan juga tetap jalan.</div>
+      <div class="field2">
+        <div><label>Mode background</label><select name="background_mode">
+          {% set bmode = (editing.background_mode if editing else 'auto') or 'auto' %}
+          <option value="auto" {{ 'selected' if bmode == 'auto' }}>Otomatis — foto stok (Pexels/Pixabay)</option>
+          <option value="warna" {{ 'selected' if bmode == 'warna' }}>Warna saja — gradien lama</option>
+        </select></div>
+        <div><label>&nbsp;</label><div class="hint" style="margin-top:8px">Tanpa API key gambar, produksi otomatis kembali ke gradien.</div></div>
+      </div>
+
+      <div class="sep"></div>
+      <h4>Aset &amp; timing</h4>
+      <label>Logo</label>
+      <select name="logo_select" data-target="logo_path">{{ sel() }}</select>
+      <div class="hint">Atau ketik path: <input name="logo_path" value="{{ v('logo_path','assets/logo.png') }}" style="margin-top:5px"></div>
+      <div class="field3">
+        <div><label>Platform</label><select name="platform">
+          <option value="facebook_reels" {{ 'selected' if (v('platform','facebook_reels')=='facebook_reels') }}>facebook_reels</option>
+          <option value="umum" {{ 'selected' if v('platform')=='umum' }}>umum</option>
+        </select></div>
+        <div><label>Waktu berpikir (detik)</label><input type="number" name="waktu_berpikir" value="{{ v('waktu_berpikir','7') }}" min="3" max="30"></div>
+        <div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" name="aktif" value="1" {{ 'checked' if (not editing or editing.aktif) }}> Aktif</label></div>
+      </div>
+
+      <div class="sep"></div>
+      <h4>Format video (uji retensi)</h4>
+      <div class="field3">
+        <div><label>Jumlah pilihan</label><select name="jumlah_opsi">
+          {% for n in [3, 4, 5] %}
+          <option value="{{ n }}" {{ 'selected' if (editing.jumlah_opsi if editing else 5) == n }}>{{ n }} pilihan</option>
+          {% endfor %}
+        </select></div>
+        <div><label>Pembahasan</label><select name="mode_pembahasan">
+          {% set mode = (editing.mode_pembahasan if editing else 'penuh') or 'penuh' %}
+          <option value="none" {{ 'selected' if mode == 'none' }}>Tanpa pembahasan</option>
+          <option value="fakta" {{ 'selected' if mode == 'fakta' }}>Satu baris fakta</option>
+          <option value="penuh" {{ 'selected' if mode == 'penuh' }}>Pembahasan penuh</option>
+        </select></div>
+        <div><label>Hitung mundur (detik)</label><input type="number" name="detik_hitung" value="{{ v('detik_hitung','0') }}" min="0" max="30"></div>
+      </div>
+      <div class="field3">
+        <div><label>Label seri</label><input name="label_seri" value="{{ v('label_seri') }}" placeholder="KUIS SEJARAH"></div>
+        <div><label>Nomor seri mulai</label><input type="number" name="nomor_seri_mulai" value="{{ v('nomor_seri_mulai','1') }}" min="0" max="9999"></div>
+        <div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" name="akhir_skor" value="1" {{ 'checked' if (editing and editing.akhir_skor) }}> Kartu skor di akhir</label></div>
+      </div>
+      <label>CTA komentar</label>
+      <input name="cta_komentar" value="{{ v('cta_komentar') }}" placeholder="Berapa skor kamu? Tulis di komentar">
+      <div class="hint">Hitung mundur 0 = pakai waktu berpikir. 3 pilihan + tanpa pembahasan membuat video jauh lebih pendek dan cepat.</div>
+
+      <label>Prompt khusus niche (penting untuk kualitas soal AI)</label>
+      <textarea name="system_prompt" style="min-height:130px" placeholder="Jelaskan materi, gaya bahasa, dan contoh topik yang dipakai AI...">{{ v('system_prompt') }}</textarea>
+      <div class="hint">Skill <code>studio-script</code> dipakai sebagai panduan hook + humanize di prompt ini.</div>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn primary" type="submit">{{ 'Simpan perubahan' if editing else 'Tambah niche' }}</button>
+        {% if editing %}<a href="/niches" class="btn ghost">Batal</a>{% endif %}
+      </div>
+    </form>
+    {% if editing %}
+    <div class="sep"></div>
+    <details>
+      <summary class="muted" style="cursor:pointer">Upload aset baru untuk niche ini</summary>
+      <form action="/niches/{{ editing.id }}/upload" method="post" enctype="multipart/form-data" style="margin-top:10px">
+        <div class="field2">
+          <div><label>File</label><input type="file" name="file" required></div>
+          <div><label>Jenis</label><select name="kind">
+            <option value="logo">Logo (png)</option>
+            <option value="cta">Voice CTA (wav)</option>
+            <option value="intro">Voice intro (wav)</option>
+          </select></div>
+        </div>
+        <button class="btn sm" style="margin-top:10px">Upload</button>
+      </form>
+      <form action="/niches/{{ editing.id }}/cta/generate" method="post" style="margin-top:10px"
+            data-confirm="Buat ulang voice CTA dari teks CTA saat ini?">
+        <button class="btn sm">Buat ulang voice CTA otomatis</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Daftar niche ({{ niches|length }})</h3>
+    {% if niches %}
+    <table>
+      <thead><tr><th>Niche</th><th>Tagline</th><th>Provider prompt</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for n in niches %}
+        <tr>
+          <td><strong>{{ n.name }}</strong><br><small>{{ n.badge }}</small></td>
+          <td>{% for pair in n.tagline %}<span class="badge">{{ pair[0] }} {{ pair[1] }}</span> {% endfor %}</td>
+          <td><small class="muted">{{ (n.system_prompt or '-')[:60] }}</small></td>
+          <td><span class="badge {{ 'ok' if n.aktif else '' }}">{{ 'aktif' if n.aktif else 'mati' }}</span></td>
+          <td class="row">
+            <a class="btn sm" href="/niches?edit={{ n.id }}">Edit</a>
+            <form action="/niches/{{ n.id }}/delete" method="post" data-confirm="Hapus niche '{{ n.name }}' beserta batch & videonya?">
+              <button class="btn sm danger">Hapus</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">Belum ada niche.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

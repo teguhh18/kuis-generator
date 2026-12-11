@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Generator Video Soal{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a href="/" class="brand"><span class="logo-dot">V</span> VideoSoal Studio</a>
+    <nav>
+      <a href="/" class="{{ 'active' if request.url.path == '/' else '' }}">Dashboard</a>
+      <a href="/niches" class="{{ 'active' if request.url.path.startswith('/niches') else '' }}">Niche</a>
+      <a href="/providers" class="{{ 'active' if request.url.path.startswith('/providers') else '' }}">API Provider</a>
+      <a href="/videos" class="{{ 'active' if request.url.path.startswith('/videos') else '' }}">Hasil Video</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap">
+  {% if msg %}<div class="notice">{{ msg }}</div>{% endif %}
+  {% if error %}<div class="notice err">{{ error }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</div>
+</main>
+</body>
+</html>

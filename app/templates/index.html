@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — VideoSoal Studio{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:20px;background:linear-gradient(120deg,#1b224a,#241a4d)">
+  <div class="card-head">
+    <div>
+      <h1>Produksi video soal, dari ide jadi MP4.</h1>
+      <p class="muted" style="margin:0;max-width:680px">
+        Pilih niche → tulis soal dengan AI atau import dari Excel → Anda review → sistem membuat suara dan video vertikal 1080×1920 untuk Reels.
+      </p>
+    </div>
+    <a href="/niches" class="btn primary">+ Niche baru</a>
+  </div>
+</div>
+
+<div class="grid g4" style="margin-bottom:20px">
+  <div class="card stat"><div class="n">{{ niches|length }}</div><div class="l">Niche aktif</div></div>
+  <div class="card stat"><div class="n">{{ recent|length }}</div><div class="l">Video terbaru</div></div>
+  <div class="card stat"><div class="n">{{ jobs|length }}</div><div class="l">Job terakhir</div></div>
+  <div class="card stat"><div class="n">{{ (niches|selectattr('aktif')|list)|length }}</div><div class="l">Siap dipakai</div></div>
+</div>
+
+<div class="grid g2">
+  <div class="card">
+    <h3>Mulai produksi</h3>
+    {% if niches %}
+    <div class="tabs mode-tabs" style="margin-bottom:14px">
+      <button type="button" class="tab on" data-mode="ai">Buat dengan AI</button>
+      <button type="button" class="tab" data-mode="import">Import soal</button>
+    </div>
+    <form action="/batches/create" method="post" enctype="multipart/form-data" id="start-form">
+      <label for="niche_id">1. Pilih niche</label>
+      <select name="niche_id" id="niche_id" required aria-describedby="niche-error">
+        <option value="" disabled selected>-- Pilih niche --</option>
+        {% for n in niches %}<option value="{{ n.id }}">{{ n.name }} — {{ n.badge }}</option>{% endfor %}
+      </select>
+      <div id="niche-error" class="field-error" hidden>Wajib pilih niche dulu sebelum membuat soal.</div>
+      <div class="field2">
+        <div>
+          <label for="soal_per_video">2. Soal per video</label>
+          <input type="number" name="soal_per_video" id="soal_per_video" value="5" min="1" max="10" required>
+        </div>
+        <div class="mode-panel" data-panel="ai">
+          <label for="jumlah_video">Jumlah video</label>
+          <input type="number" name="jumlah_video" id="jumlah_video" value="10" min="1" max="20">
+        </div>
+        <div class="mode-panel" data-panel="import" hidden>
+          <label>Jumlah video</label>
+          <div class="auto-pill">Otomatis</div>
+        </div>
+      </div>
+
+      <div class="mode-panel" data-panel="ai">
+        <div class="hint" id="total-hint" style="margin-bottom:10px">Total <strong>50 soal</strong> → 10 video × 5 soal</div>
+        <label for="catatan">3. Catatan untuk AI (opsional)</label>
+        <textarea name="catatan" id="catatan" placeholder="Misal: fokus soal analogi dan hitungan cepat, jangan materi hafalan...">{{ request.query_params.get('catatan','') }}</textarea>
+        <button class="btn primary block" style="margin-top:14px" type="submit">Buat soal dengan AI →</button>
+      </div>
+
+      <div class="mode-panel" data-panel="import" hidden>
+        <div class="import-box">
+          <div class="card-head" style="margin-bottom:2px">
+            <div>
+              <strong>Format file</strong>
+              <div class="hint" style="margin-top:2px">Excel .xlsx atau CSV — kolom: topik, judul, soal, opsi_a–opsi_e, jawaban, pembahasan. Untuk format 3 opsi, isi A–C saja (D/E disembunyikan di template).</div>
+            </div>
+            <a class="btn ghost sm" id="template-link" href="/batches/import/template.xlsx">⬇ Template Excel</a>
+          </div>
+          <label for="import-file">3. File soal</label>
+          <input type="file" id="import-file" name="file" accept=".xlsx,.csv">
+          <div class="hint">Jumlah video dihitung otomatis dari jumlah soal (maks 200 soal / 20 video). Topik yang mirip tetap diizinkan dengan peringatan.</div>
+        </div>
+        <button class="btn primary block" style="margin-top:14px" type="submit" formaction="/batches/import">Import &amp; lanjut review →</button>
+      </div>
+    </form>
+    {% else %}
+    <div class="empty">Belum ada niche. <a href="/niches">Buat niche dulu</a> supaya soal punya gaya dan branding.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Aktivitas terakhir</h3>
+    {% if jobs %}
+    <table>
+      <thead><tr><th>Job</th><th>Status</th><th>Progress</th><th>Langkah</th></tr></thead>
+      <tbody>
+      {% for j in jobs %}
+        <tr>
+          <td>#{{ j.id }}</td>
+          <td><span class="badge {{ 'ok' if j.status=='done' else ('err' if j.status=='error' else 'warn') }}">{{ j.status }}</span></td>
+          <td>{{ j.progress }}%</td>
+          <td class="muted">{{ j.step[:36] }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Belum ada produksi. Mulai dari form di sebelah kiri.</div>
+    {% endif %}
+    <div class="sep"></div>
+    <h4>Alur kerja</h4>
+    <div class="steps">
+      <span class="step"><span class="num">1</span>Pilih niche</span>
+      <span class="step"><span class="num">2</span>Soal siap</span>
+      <span class="step"><span class="num">3</span>Review</span>
+      <span class="step"><span class="num">4</span>TTS</span>
+      <span class="step"><span class="num">5</span>Render</span>
+      <span class="step"><span class="num">6</span>Download</span>
+    </div>
+  </div>
+</div>
+
+{% if pending %}
+<div class="card" style="margin-top:18px">
+  <h3>Produksi belum selesai</h3>
+  <p class="muted" style="margin-top:-6px">Lanjutkan dari langkah terakhir — tidak perlu membuat produksi baru.</p>
+  <table>
+    <thead><tr><th>Batch</th><th>Niche</th><th>Status</th><th>Soal</th><th></th></tr></thead>
+    <tbody>
+    {% for b in pending %}
+      <tr>
+        <td>#{{ b.id }}</td>
+        <td>{{ niche_names.get(b.niche_id, '-') }}</td>
+        <td><span class="badge {{ 'err' if b.status=='error' else 'warn' }}">{{ b.status }}</span></td>
+        <td>{{ b.target }}</td>
+        <td>
+          <a class="btn sm primary" href="/wizard/{{ b.id }}">
+            {{ 'Lanjut review' if b.status in ['draft','review','approved'] else 'Lanjut produksi' }}
+          </a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

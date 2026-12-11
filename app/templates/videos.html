@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Hasil Video — VideoSoal Studio{% endblock %}
+{% block content %}
+<div class="card-head">
+  <div><h1>Hasil Video</h1><p class="muted" style="margin:0">Pilih batch untuk melihat video-video yang dihasilkan.</p></div>
+  <div class="row">
+    <a href="/performance/export.csv" class="btn ghost">↓ Export CSV performa</a>
+    <a href="/" class="btn ghost">+ Produksi baru</a>
+  </div>
+</div>
+
+{% if batches %}
+<div class="grid g2">
+  {% for item in batches %}
+  <div class="card job-card">
+    <div class="card-head">
+      <div>
+        <h3 style="margin:0">
+          {% if item.orphan %}Arsip tanpa batch{% else %}Batch #{{ item.batch.id }}{% endif %}
+          {% if item.job %}
+            <span class="badge {{ 'ok' if item.job.status=='done' else ('err' if item.job.status=='error' else 'warn') }}">{{ item.job.status }}</span>
+          {% elif not item.orphan %}
+            <span class="badge warn">{{ item.batch.status }}</span>
+          {% endif %}
+        </h3>
+        <small class="muted">
+          {{ item.niche }} · {{ item.count }} video
+          {% if item.batch %} · dibuat {{ item.batch.created_at.strftime('%d %b %Y %H:%M') }}{% endif %}
+        </small>
+        {% if item.job and item.job.error %}<div class="hint" style="color:var(--danger)">{{ item.job.error[:150] }}</div>{% endif %}
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <a class="btn sm primary" href="/videos?batch={{ 0 if item.orphan else item.batch.id }}">Lihat video →</a>
+      {% if item.batch %}
+      <a class="btn sm" href="/wizard/{{ item.batch.id }}">Wizard soal</a>
+      {% if cancel_enabled and item.job and item.job.status in ['queued','running'] %}
+      <form action="/batches/{{ item.batch.id }}/cancel" method="post" data-confirm="Batalkan produksi batch #{{ item.batch.id }}? Batch kembali ke review, video yang sudah selesai tetap disimpan.">
+        <button class="btn sm danger">Batalkan</button>
+      </form>
+      {% endif %}
+      <form action="/batches/{{ item.batch.id }}/delete" method="post" data-confirm="Hapus batch #{{ item.batch.id }} beserta semua video, soal, dan file terkait?">
+        <button class="btn sm danger">Hapus batch</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty">Belum ada batch. Mulai produksi dari <a href="/">dashboard</a>.</div>
+{% endif %}
+{% endblock %}

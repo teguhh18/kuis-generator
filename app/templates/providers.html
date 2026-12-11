@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}API Provider — VideoSoal Studio{% endblock %}
+{% block content %}
+<h1>API Provider</h1>
+<p class="muted" style="margin-top:-8px">
+  LLM dipakai untuk menulis soal (9Router). TTS dipakai untuk narasi. Gambar dipakai untuk background foto stok. Jika satu gagal / kena limit, sistem otomatis pindah ke provider berikutnya berdasarkan <strong>prioritas</strong>.
+</p>
+
+{% set label = {'llm': 'LLM', 'tts': 'TTS', 'image': 'Gambar'}.get(tab, tab) %}
+<div class="tabs">
+  <a href="/providers?tab=llm" class="tab {{ 'on' if tab=='llm' }}">LLM — pembuat soal</a>
+  <a href="/providers?tab=tts" class="tab {{ 'on' if tab=='tts' }}">TTS — narasi video</a>
+  <a href="/providers?tab=image" class="tab {{ 'on' if tab=='image' }}">Gambar — background</a>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3 style="margin:0">Daftar {{ label }}</h3>
+    <button class="btn primary" onclick="bukaModal('{{ tab }}')">+ Tambah {{ label }}</button>
+  </div>
+  <table>
+    <thead><tr><th>Prioritas</th><th>Nama</th><th>Tipe</th><th>Status</th><th>API key</th><th></th></tr></thead>
+    <tbody>
+    {% set rows = providers|selectattr('kind','equalto',tab)|list %}
+    {% for p in rows %}
+      <tr>
+        <td>{{ p.priority }}</td>
+        <td><strong>{{ p.name }}</strong><br><small class="muted">{{ p.model or p.voice or p.base_url or ('API key saja' if p.kind == 'image' else '-') }}</small></td>
+        <td><span class="badge">{{ p.type }}</span></td>
+        <td>
+          {% if not p.enabled %}<span class="badge">nonaktif</span>
+          {% elif p.cooldown_until %}<span class="badge err">cooldown</span>
+          {% else %}<span class="badge ok">siap</span>{% endif %}
+          {% if p.last_error %}<br><small class="muted" style="color:var(--danger)">{{ p.last_error[:70] }}</small>{% endif %}
+          <div id="test-{{ p.id }}" class="hint"></div>
+        </td>
+        <td><small class="muted">{{ 'tanpa key' if p.tanpa_api_key else (key_hints.get(p.id) or '-') }}</small></td>
+        <td class="row">
+          <button class="btn sm mint" data-test-provider="{{ p.id }}">Test</button>
+          <button class="btn sm" onclick='bukaModal("{{ p.kind }}", {{ p.id|tojson }}, {{ p.name|tojson }}, {{ p.type|tojson }}, {{ (p.base_url or "")|tojson }}, {{ (p.model or "")|tojson }}, {{ (p.voice or "")|tojson }}, {{ (p.language_code or "")|tojson }}, {{ p.priority|tojson }}, {{ (true if p.enabled else false)|tojson }}, {{ (true if p.tanpa_api_key else false)|tojson }}, {{ (key_hints.get(p.id) or '')|tojson }})'>Edit</button>
+          <form action="/providers/{{ p.id }}/delete" method="post" data-confirm="Hapus provider {{ p.name }}?">
+            <button class="btn sm danger">Hapus</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">Belum ada provider {{ tab|upper }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="sep"></div>
+  <p class="muted" style="font-size:.82rem">
+    Cara kerja fallback: provider diurutkan dari prioritas terkecil. Yang sedang <em>cooldown</em> dilewati otomatis selama 30–120 detik. Klik <strong>Test</strong> untuk melihat hasil koneksi terbaru.
+  </p>
+</div>
+
+<dialog id="provider-modal" class="modal">
+  <form id="provider-form" method="post">
+    <div class="card-head">
+      <h3 id="modal-title" style="margin:0">Tambah provider</h3>
+      <button type="button" class="btn sm ghost" onclick="tutupModal()">✕</button>
+    </div>
+    <input type="hidden" name="kind" id="f-kind" value="{{ tab }}">
+    <div class="field2">
+      <div><label>Tipe</label><select name="type" id="f-type">
+        <option value="9router">9router (LLM)</option>
+        <option value="voxcpm">voxcpm (TTS Colab)</option>
+        <option value="gemini_tts">gemini_tts</option>
+        <option value="google_tts">google_tts</option>
+        <option value="pexels">pexels (gambar)</option>
+        <option value="pixabay">pixabay (gambar)</option>
+      </select></div>
+      <div><label>Nama tampilan</label><input name="name" id="f-name" required placeholder="Misal: Gemini TTS utama"></div>
+    </div>
+    <div id="f-base-wrap">
+      <label>Base URL / endpoint</label>
+      <input name="base_url" id="f-base" placeholder="https://xxxx.trycloudflare.com  atau  http://localhost:20128/v1">
+      <div class="hint">URL Cloudflare Tunnel berubah tiap sesi — update di sini saat produksi.</div>
+    </div>
+    <div class="field2" id="f-mv-wrap">
+      <div><label>Model / combo</label><input name="model" id="f-model" placeholder="auto / gemini-3.8-flash-tts"></div>
+      <div><label>Voice</label><input name="voice" id="f-voice" placeholder="Kore / id-ID-Chirp3-HD-Kore"></div>
+    </div>
+    <div class="field3">
+      <div id="f-lang-wrap"><label>Bahasa</label><input name="language_code" id="f-lang" value="id-ID"></div>
+      <div><label>Prioritas</label><input type="number" name="priority" id="f-priority" value="100"></div>
+      <div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" name="enabled" id="f-enabled" value="1" checked> Aktif</label></div>
+    </div>
+    <div class="sep"></div>
+    <label style="margin:0"><input type="checkbox" name="tanpa_api_key" id="f-tanpa" value="1"> Tanpa API key (hanya pakai endpoint)</label>
+    <div class="hint">Centang ini untuk endpoint lokal / pribadi yang tidak butuh autentikasi.</div>
+    <label>API key (opsional)</label>
+    <div class="row">
+      <input type="password" name="api_key" id="f-key" style="flex:1" placeholder="Biarkan kosong untuk endpoint tanpa key">
+      <button type="button" class="btn sm" id="toggle-key" onclick="toggleKey()">Tampilkan</button>
+    </div>
+    <div class="hint" id="key-hint">Key disimpan terenkripsi di database. Kosong = tanpa autentikasi.</div>
+
+    <div id="modal-test" class="notice" style="display:none;margin-top:12px"></div>
+    <div class="row" style="margin-top:16px">
+      <button type="button" class="btn mint" id="btn-test" onclick="testDraft()">Test koneksi</button>
+      <button type="submit" class="btn primary">Simpan</button>
+      <button type="button" class="btn ghost" onclick="tutupModal()">Batal</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
